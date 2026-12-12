@@ -1,4 +1,5 @@
 add_executable(fsim_tests
+  vec3_test.cpp
   version_test.cpp
 )
 

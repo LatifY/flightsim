@@ -1,8 +1,10 @@
 #include "fsim/version.hpp"
 
+using namespace std;
+
 namespace fsim {
 
-std::string_view version() noexcept
+string_view version() noexcept
 {
     return FSIM_VERSION_STRING;
 }

@@ -1,4 +1,5 @@
 add_library(fsim
+  src/math/vec3.cpp
   src/version.cpp
 )
 add_library(fsim::fsim ALIAS fsim)

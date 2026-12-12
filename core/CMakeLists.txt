@@ -1,4 +1,5 @@
 add_library(fsim
+  src/math/quat.cpp
   src/math/vec3.cpp
   src/version.cpp
 )

@@ -7,3 +7,7 @@ target_include_directories(fsim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(fsim PUBLIC cxx_std_20)
 target_compile_definitions(fsim PRIVATE FSIM_VERSION_STRING="${PROJECT_VERSION}")
 target_link_libraries(fsim PRIVATE fsim_warnings)
+
+if(FSIM_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()

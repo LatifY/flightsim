@@ -1,0 +1,13 @@
+add_executable(fsim_tests
+  version_test.cpp
+)
+
+target_link_libraries(fsim_tests PRIVATE
+  fsim::fsim
+  fsim_warnings
+  GTest::gtest_main
+)
+target_compile_definitions(fsim_tests PRIVATE FSIM_EXPECTED_VERSION="${PROJECT_VERSION}")
+
+include(GoogleTest)
+gtest_discover_tests(fsim_tests)

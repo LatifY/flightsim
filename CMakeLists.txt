@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(FSIM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(FSIM_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(FSIM_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
 
 if(FSIM_ENABLE_SANITIZERS)
   set(fsim_sanitizer_flags
@@ -30,5 +31,19 @@ target_compile_options(fsim_warnings INTERFACE
   -Wconversion
   $<$<BOOL:${FSIM_WARNINGS_AS_ERRORS}>:-Werror>
 )
+
+if(FSIM_BUILD_TESTS)
+  enable_testing()
+
+  include(FetchContent)
+  FetchContent_Declare(googletest
+    URL https://github.com/google/googletest/releases/download/v1.18.0/googletest-1.18.0.tar.gz
+    URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5
+    SYSTEM
+  )
+  set(BUILD_GMOCK OFF)
+  set(INSTALL_GTEST OFF)
+  FetchContent_MakeAvailable(googletest)
+endif()
 
 add_subdirectory(core)

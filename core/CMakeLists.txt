@@ -2,6 +2,7 @@ add_library(fsim
   src/math/mat3.cpp
   src/math/quat.cpp
   src/math/vec3.cpp
+  src/rigid_body.cpp
   src/version.cpp
 )
 add_library(fsim::fsim ALIAS fsim)

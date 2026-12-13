@@ -38,6 +38,21 @@ constexpr Quat operator*(const Quat& a, const Quat& b) noexcept
     };
 }
 
+constexpr Quat operator+(const Quat& a, const Quat& b) noexcept
+{
+    return {a.w + b.w, a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+constexpr Quat operator*(const Quat& q, double scalar) noexcept
+{
+    return {q.w * scalar, q.x * scalar, q.y * scalar, q.z * scalar};
+}
+
+constexpr Quat operator*(double scalar, const Quat& q) noexcept
+{
+    return q * scalar;
+}
+
 constexpr Quat conjugate(const Quat& q) noexcept
 {
     return {q.w, -q.x, -q.y, -q.z};

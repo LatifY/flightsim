@@ -1,4 +1,5 @@
 add_executable(fsim_tests
+  integration_test.cpp
   mat3_test.cpp
   quat_test.cpp
   rigid_body_test.cpp

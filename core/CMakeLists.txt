@@ -1,11 +1,13 @@
 add_library(fsim
   src/aero.cpp
   src/aerosonde.cpp
+  src/airplane.cpp
   src/atmosphere.cpp
   src/math/mat3.cpp
   src/math/quat.cpp
   src/math/vec3.cpp
   src/rigid_body.cpp
+  src/trim.cpp
   src/version.cpp
 )
 add_library(fsim::fsim ALIAS fsim)

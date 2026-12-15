@@ -4,16 +4,17 @@
 
 using namespace std;
 
-namespace fsim {
-
-double norm(const Vec3& v) noexcept
+namespace fsim
 {
-    return sqrt(squared_norm(v));
-}
 
-Vec3 normalized(const Vec3& v) noexcept
-{
-    return v / norm(v);
-}
+    double norm(const Vec3 &v) noexcept
+    {
+        return sqrt(squared_norm(v));
+    }
+
+    Vec3 normalized(const Vec3 &v) noexcept
+    {
+        return v / norm(v);
+    }
 
 }

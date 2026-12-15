@@ -2,11 +2,12 @@
 
 using namespace std;
 
-namespace fsim {
-
-string_view version() noexcept
+namespace fsim
 {
-    return FSIM_VERSION_STRING;
-}
+
+    string_view version() noexcept
+    {
+        return FSIM_VERSION_STRING;
+    }
 
 }

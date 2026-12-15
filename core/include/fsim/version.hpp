@@ -2,8 +2,9 @@
 
 #include <string_view>
 
-namespace fsim {
+namespace fsim
+{
 
-std::string_view version() noexcept;
+    std::string_view version() noexcept;
 
 }

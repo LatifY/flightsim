@@ -1,7 +1,8 @@
 #pragma once
 
-namespace fsim {
+namespace fsim
+{
 
-inline constexpr double standard_gravity = 9.80665;
+    inline constexpr double standard_gravity = 9.80665;
 
 }

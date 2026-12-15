@@ -11,9 +11,14 @@ namespace fsim
 
     struct Wrench
     {
-        Vec3 force_body;
-        Vec3 moment_body;
+        Vec3 force_body{};
+        Vec3 moment_body{};
     };
+
+    constexpr Wrench operator+(const Wrench &a, const Wrench &b) noexcept
+    {
+        return {a.force_body + b.force_body, a.moment_body + b.moment_body};
+    }
 
     class RigidBody
     {

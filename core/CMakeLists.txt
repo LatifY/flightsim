@@ -1,4 +1,5 @@
 add_library(fsim
+  src/atmosphere.cpp
   src/math/mat3.cpp
   src/math/quat.cpp
   src/math/vec3.cpp

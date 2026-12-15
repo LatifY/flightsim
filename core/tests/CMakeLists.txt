@@ -1,4 +1,5 @@
 add_executable(fsim_tests
+  atmosphere_test.cpp
   integration_test.cpp
   mat3_test.cpp
   quat_test.cpp

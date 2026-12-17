@@ -5,6 +5,13 @@
 namespace fsim
 {
 
+    struct EulerAngles
+    {
+        double roll{0.0};
+        double pitch{0.0};
+        double yaw{0.0};
+    };
+
     struct Quat
     {
         double w{1.0};
@@ -72,5 +79,6 @@ namespace fsim
 
     double norm(const Quat &q) noexcept;
     Quat normalized(const Quat &q) noexcept;
+    EulerAngles euler_angles(const Quat &q) noexcept;
 
 }

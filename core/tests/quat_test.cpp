@@ -118,5 +118,32 @@ namespace fsim
             EXPECT_TRUE(vec_near(rotate(second * first, v), {0.0, 0.0, 1.0}));
         }
 
+        TEST(Quat, EulerAnglesOfSingleAxisRotations)
+        {
+            EXPECT_NEAR(euler_angles(Quat::from_axis_angle({1.0, 0.0, 0.0}, 0.3)).roll, 0.3, tolerance);
+            EXPECT_NEAR(euler_angles(Quat::from_axis_angle({0.0, 1.0, 0.0}, -0.4)).pitch, -0.4, tolerance);
+            EXPECT_NEAR(euler_angles(Quat::from_axis_angle({0.0, 0.0, 1.0}, 2.5)).yaw, 2.5, tolerance);
+        }
+
+        TEST(Quat, EulerAnglesFollowYawPitchRollOrder)
+        {
+            const Quat yaw = Quat::from_axis_angle({0.0, 0.0, 1.0}, 0.5);
+            const Quat pitch = Quat::from_axis_angle({0.0, 1.0, 0.0}, 0.2);
+            const Quat roll = Quat::from_axis_angle({1.0, 0.0, 0.0}, -0.1);
+            const EulerAngles angles = euler_angles(yaw * pitch * roll);
+
+            EXPECT_NEAR(angles.roll, -0.1, tolerance);
+            EXPECT_NEAR(angles.pitch, 0.2, tolerance);
+            EXPECT_NEAR(angles.yaw, 0.5, tolerance);
+        }
+
+        TEST(Quat, EulerPitchStaysFiniteAtVertical)
+        {
+            const EulerAngles angles = euler_angles(Quat::from_axis_angle({0.0, 1.0, 0.0}, half_pi));
+            EXPECT_NEAR(angles.pitch, half_pi, 1e-6);
+            EXPECT_TRUE(isfinite(angles.roll));
+            EXPECT_TRUE(isfinite(angles.yaw));
+        }
+
     }
 }

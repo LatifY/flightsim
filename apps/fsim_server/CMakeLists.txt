@@ -1,0 +1,34 @@
+add_library(fsim_server_support STATIC
+  fixed_step_clock.cpp
+  pilot_input.cpp
+  timing_stats.cpp
+)
+target_include_directories(fsim_server_support PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(fsim_server_support PUBLIC fsim::net PRIVATE fsim_warnings)
+
+add_executable(fsim_server
+  flight_server.cpp
+  main.cpp
+  server_options.cpp
+  udp_socket.cpp
+)
+target_link_libraries(fsim_server PRIVATE fsim_server_support fsim_warnings)
+
+if(FSIM_BUILD_TESTS)
+  add_executable(fsim_server_tests
+    tests/server_support_test.cpp
+  )
+  target_link_libraries(fsim_server_tests PRIVATE
+    fsim_server_support
+    fsim_warnings
+    GTest::gtest_main
+  )
+  include(GoogleTest)
+  gtest_discover_tests(fsim_server_tests)
+
+  add_test(NAME fsim_server.rejects_unknown_option
+    COMMAND fsim_server --no-such-option
+  )
+  set_tests_properties(fsim_server.rejects_unknown_option PROPERTIES WILL_FAIL TRUE)
+
+endif()

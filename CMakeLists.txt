@@ -57,4 +57,5 @@ endif()
 
 if(FSIM_BUILD_APPS)
   add_subdirectory(apps/fsim_cli)
+  add_subdirectory(apps/fsim_server)
 endif()

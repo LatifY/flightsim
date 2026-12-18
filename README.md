@@ -1,6 +1,6 @@
 # flightsim
 
-A 6-DOF fixed-wing flight simulator. The physics core is a dependency-free C++20 library; a Unity client that renders the aircraft over UDP is on the way.
+A 6-DOF fixed-wing flight simulator. The physics core is a dependency-free C++20 library; a real-time server streams the aircraft state over UDP, and a Unity client that renders it is on the way.
 
 ![Elevator doublet response](media/doublet.png)
 
@@ -13,6 +13,7 @@ A 6-DOF fixed-wing flight simulator. The physics core is a dependency-free C++20
 - Stability-derivative aerodynamics with a smooth stall model, plus a motor and propeller model
 - A Newton-Raphson trim solver for straight and level flight (6 unknowns, 6 residuals)
 - A command-line scenario runner that writes CSV, and a plotting script
+- A real-time server: 200 Hz fixed-step physics, 60 Hz state packets over UDP, pilot input from the network
 
 The core has no I/O and no global state, so every piece is unit tested in isolation and runs deterministically.
 
@@ -50,6 +51,32 @@ python3 -m venv .venv
 .venv/bin/python tools/plot.py output/doublet.csv media/doublet.png
 ```
 
+## Run the real-time server
+
+```sh
+./build/release/apps/fsim_server/fsim_server
+```
+
+The server trims the aircraft, then runs it in real time. It sends a state packet to `127.0.0.1:47800` 60 times a second and accepts pilot input packets on UDP port 47801. Without input it flies the trim controls. A standard-library Python client receives the stream, checks sequence numbers and can send input:
+
+```sh
+python3 tools/udp_client.py --seconds 10 --throttle 0.9
+```
+
+### Protocol
+
+Every field is written one at a time in little-endian order (no struct copies, so padding and byte order cannot leak into the wire format).
+
+| Bytes | Field | Type |
+|---|---|---|
+| 0–1 | magic `0x4653` ("FS") | u16 |
+| 2 | version (1) | u8 |
+| 3 | type: 1 state, 2 input | u8 |
+| 4–7 | sequence number | u32 |
+| 8–15 | simulation time (s) | f64 |
+
+The state packet (96 bytes) follows the header with 20 `f32`: NED position, attitude quaternion (w, x, y, z), body velocity, body rates, airspeed, α, β and the applied elevator, aileron, rudder and throttle. The input packet (32 bytes) carries elevator, aileron and rudder stick positions in [−1, 1] and throttle in [0, 1]; centred sticks fly the trim deflections.
+
 ## Results
 
 | Check | Result |
@@ -62,8 +89,11 @@ python3 -m venv .venv
 | Trimmed aircraft released for 60 s | altitude and airspeed held within 1e-3 |
 | Rigid-body step (release, Apple M3) | ~110 ns, ~45 000× real time |
 | Full aircraft step, aerodynamics included | ~500 ns, ~10 000× real time |
+| 10-minute real-time run (release, Apple M3, localhost) | 600.00 s simulated in 600.01 s wall; 36 001 packets, 0 lost, 0 reordered |
+| Same run: physics step p50 / p99 | 3.1 µs / 11.1 µs (budget 5 ms) |
+| Same run: wake-up lateness p50 / p99 | 1.0 ms / 2.1 ms (macOS timer coalescing, absorbed by the accumulator) |
 
-Timings come from `build/release/bench/fsim_bench`.
+Step timings come from `build/release/bench/fsim_bench`.
 
 ## Model
 
@@ -91,15 +121,15 @@ Aircraft parameters are the Aerosonde UAV data from Beard and McLain, taken from
 
 ```text
 core/      physics library (math, rigid body, RK4, atmosphere, aerodynamics, trim) and its tests
-apps/      fsim_cli scenario runner
+net/       UDP packet serialization
+apps/      fsim_cli scenario runner, fsim_server real-time loop
 bench/     step timing
-tools/     plotting script
+tools/     plotting script, UDP test client
 media/     README figures
 ```
 
 ## Roadmap
 
-- Real-time server: 200 Hz physics, 60 Hz state broadcast over UDP
 - Unity client: snapshot interpolation, chase camera, HUD, keyboard and gamepad input
 - End-to-end latency and packet-loss measurements
 

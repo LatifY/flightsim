@@ -31,4 +31,12 @@ if(FSIM_BUILD_TESTS)
   )
   set_tests_properties(fsim_server.rejects_unknown_option PROPERTIES WILL_FAIL TRUE)
 
+  find_package(Python3 COMPONENTS Interpreter)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME fsim_server.udp_end_to_end
+      COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/udp_client.py
+        --spawn $<TARGET_FILE:fsim_server> --seconds 3
+    )
+    set_tests_properties(fsim_server.udp_end_to_end PROPERTIES TIMEOUT 30)
+  endif()
 endif()

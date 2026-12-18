@@ -49,6 +49,7 @@ if(FSIM_BUILD_TESTS)
 endif()
 
 add_subdirectory(core)
+add_subdirectory(net)
 
 if(FSIM_BUILD_BENCH)
   add_subdirectory(bench)

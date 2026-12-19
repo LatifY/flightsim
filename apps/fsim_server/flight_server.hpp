@@ -27,6 +27,7 @@ namespace fsim::server
         void run(const volatile std::sig_atomic_t &stop_requested);
 
     private:
+        double sim_time() const noexcept;
         bool finished() const noexcept;
         void drain_inputs();
         void advance_one_step();
@@ -44,6 +45,7 @@ namespace fsim::server
         State state_;
         long steps_{0};
         std::optional<net::InputPayload> pilot_input_;
+        double last_input_time_{0.0};
         FixedStepClock physics_clock_{physics_step, max_catch_up_steps};
         Ticker broadcast_ticker_{broadcast_period};
         std::uint32_t sequence_{0};

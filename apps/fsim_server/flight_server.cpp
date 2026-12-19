@@ -79,9 +79,14 @@ namespace fsim::server
         print_summary(seconds_between(start, Clock::now()));
     }
 
+    double FlightServer::sim_time() const noexcept
+    {
+        return static_cast<double>(steps_) * physics_step;
+    }
+
     bool FlightServer::finished() const noexcept
     {
-        return duration_ > 0.0 && static_cast<double>(steps_) * physics_step >= duration_;
+        return duration_ > 0.0 && sim_time() >= duration_;
     }
 
     void FlightServer::drain_inputs()
@@ -93,6 +98,7 @@ namespace fsim::server
             if (packet)
             {
                 pilot_input_ = packet->payload;
+                last_input_time_ = sim_time();
                 ++inputs_received_;
             }
             else
@@ -104,7 +110,7 @@ namespace fsim::server
 
     Controls FlightServer::current_controls() const noexcept
     {
-        return pilot_input_ ? pilot_controls(trim_point_.controls, *pilot_input_) : trim_point_.controls;
+        return active_controls(trim_point_.controls, pilot_input_, sim_time() - last_input_time_);
     }
 
     void FlightServer::advance_one_step()
@@ -119,7 +125,7 @@ namespace fsim::server
             state_ = trim_point_.state;
             ++resets_;
         }
-        if (broadcast_ticker_.due(static_cast<double>(steps_) * physics_step))
+        if (broadcast_ticker_.due(sim_time()))
         {
             broadcast(controls);
         }
@@ -129,7 +135,7 @@ namespace fsim::server
     {
         const double density = isa(altitude(state_)).density;
         const net::StatePacket packet{
-            {net::PacketType::state, sequence_++, static_cast<double>(steps_) * physics_step},
+            {net::PacketType::state, sequence_++, sim_time()},
             net::make_state_payload(state_, air_data(state_.velocity_body, density), controls),
         };
         if (!socket_.send_to(client_, net::encode(packet)))
@@ -141,14 +147,14 @@ namespace fsim::server
     void FlightServer::report() const
     {
         cout << format("sim {:7.1f} s | altitude {:7.1f} m | sent {:6} | inputs {:5} | step p99 {:5.1f} us | wake late p99 {:6.1f} us\n",
-                       static_cast<double>(steps_) * physics_step, altitude(state_), sequence_, inputs_received_,
+                       sim_time(), altitude(state_), sequence_, inputs_received_,
                        step_micros_.percentile(0.99), wake_lateness_micros_.percentile(0.99))
              << flush;
     }
 
     void FlightServer::print_summary(double wall_seconds) const
     {
-        const double simulated = static_cast<double>(steps_) * physics_step;
+        const double simulated = sim_time();
         cout << format("summary   sim {:.2f} s in wall {:.2f} s, {} steps, {} state packets, {} send failures\n",
                        simulated, wall_seconds, steps_, sequence_, send_failures_)
              << format("inputs    {} accepted, {} rejected, {} resets\n", inputs_received_, inputs_rejected_, resets_)

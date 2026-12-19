@@ -100,6 +100,24 @@ namespace fsim::server
             EXPECT_TRUE(needs_reset(State{.position_ned = {0.0, 0.0, -100.0}, .velocity_body = {NAN, 0.0, 0.0}}));
         }
 
+        TEST(PilotInput, FreshInputFliesThePilotControls)
+        {
+            const Controls trim{.elevator = -0.13, .throttle = 0.77};
+            const Controls controls = active_controls(trim, net::InputPayload{1.0f, 0.0f, 0.0f, 0.9f}, 0.5);
+            EXPECT_DOUBLE_EQ(controls.elevator, trim.elevator + max_surface_deflection);
+            EXPECT_NEAR(controls.throttle, 0.9, 1e-6);
+        }
+
+        TEST(PilotInput, StaleOrMissingInputFallsBackToTrim)
+        {
+            const Controls trim{.elevator = -0.13, .throttle = 0.77};
+            const net::InputPayload full_up{-1.0f, 1.0f, 1.0f, 1.0f};
+            EXPECT_DOUBLE_EQ(active_controls(trim, full_up, input_timeout + 0.01).elevator, trim.elevator);
+            EXPECT_DOUBLE_EQ(active_controls(trim, full_up, input_timeout + 0.01).throttle, trim.throttle);
+            EXPECT_DOUBLE_EQ(active_controls(trim, nullopt, 0.0).elevator, trim.elevator);
+            EXPECT_DOUBLE_EQ(active_controls(trim, full_up, input_timeout).throttle, 1.0);
+        }
+
         TEST(TimingStats, ReportsMeanMaxAndPercentiles)
         {
             TimingStats stats;

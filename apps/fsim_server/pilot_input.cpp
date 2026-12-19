@@ -32,6 +32,15 @@ namespace fsim::server
         };
     }
 
+    Controls active_controls(const Controls &trim, const optional<net::InputPayload> &input, double input_age) noexcept
+    {
+        if (!input || input_age > input_timeout)
+        {
+            return trim;
+        }
+        return pilot_controls(trim, *input);
+    }
+
     bool needs_reset(const State &state) noexcept
     {
         const double h = altitude(state);

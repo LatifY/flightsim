@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#4a5563"/></marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1f5f9e"/></marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#9a6400"/></marker>
+  </defs>
+  <rect width="960" height="470" rx="14" fill="#ffffff"/>
+
+  <rect x="24" y="24" width="400" height="300" rx="12" fill="#f4f7fb" stroke="#c9d3df"/>
+  <text x="44" y="52" font-size="15" font-weight="700" fill="#1d232b">fsim_server</text>
+  <text x="404" y="52" text-anchor="end" font-size="12" fill="#5b6470">C++20, one thread</text>
+
+  <rect x="44" y="72" width="170" height="54" rx="8" fill="#ffffff" stroke="#9aa6b4"/>
+  <text x="129" y="95" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">drain inputs</text>
+  <text x="129" y="113" text-anchor="middle" font-size="11" fill="#5b6470">non-blocking UDP socket</text>
+
+  <rect x="234" y="72" width="170" height="54" rx="8" fill="#ffffff" stroke="#9aa6b4"/>
+  <text x="319" y="95" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">active controls</text>
+  <text x="319" y="113" text-anchor="middle" font-size="11" fill="#5b6470">trim + stick · 1 s lost link → trim</text>
+
+  <rect x="44" y="150" width="360" height="92" rx="8" fill="#ecf6f0" stroke="#2f7d4f"/>
+  <text x="224" y="174" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">fsim core · 200 Hz fixed step</text>
+  <text x="224" y="196" text-anchor="middle" font-size="11.5" fill="#3d4652">ISA atmosphere · aerodynamics · motor and propeller</text>
+  <text x="224" y="214" text-anchor="middle" font-size="11.5" fill="#3d4652">Newton-Euler rigid body · quaternion attitude · RK4</text>
+  <text x="224" y="232" text-anchor="middle" font-size="11" fill="#5b6470">accumulator loop, at most 20 catch-up steps</text>
+
+  <rect x="44" y="258" width="360" height="46" rx="8" fill="#ffffff" stroke="#9aa6b4"/>
+  <text x="224" y="279" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">60 Hz broadcast</text>
+  <text x="224" y="296" text-anchor="middle" font-size="11" fill="#5b6470">field-by-field little-endian encoding</text>
+
+  <line x1="214" y1="99" x2="232" y2="99" stroke="#4a5563" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="319" y1="126" x2="319" y2="148" stroke="#4a5563" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="224" y1="242" x2="224" y2="256" stroke="#4a5563" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="536" y="24" width="400" height="300" rx="12" fill="#fbf7ef" stroke="#dfd2b8"/>
+  <text x="556" y="52" font-size="15" font-weight="700" fill="#1d232b">Unity viewer</text>
+  <text x="916" y="52" text-anchor="end" font-size="12" fill="#5b6470">C#, Unity 6 URP</text>
+
+  <rect x="556" y="72" width="170" height="54" rx="8" fill="#ffffff" stroke="#9aa6b4"/>
+  <text x="641" y="95" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">receiver thread</text>
+  <text x="641" y="113" text-anchor="middle" font-size="11" fill="#5b6470">decode → ConcurrentQueue</text>
+
+  <rect x="746" y="72" width="170" height="54" rx="8" fill="#ffffff" stroke="#9aa6b4"/>
+  <text x="831" y="95" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">snapshot buffer</text>
+  <text x="831" y="113" text-anchor="middle" font-size="11" fill="#5b6470">100 ms behind · lerp + slerp</text>
+
+  <rect x="556" y="150" width="360" height="92" rx="8" fill="#fdf1dc" stroke="#9a6400"/>
+  <text x="736" y="174" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">render · every frame</text>
+  <text x="736" y="196" text-anchor="middle" font-size="11.5" fill="#3d4652">NED → Unity: (x, y, z) = (E, −D, N), q → (−y, z, −x, w)</text>
+  <text x="736" y="214" text-anchor="middle" font-size="11.5" fill="#3d4652">aircraft with moving surfaces · chase camera · HUD</text>
+  <text x="736" y="232" text-anchor="middle" font-size="11" fill="#5b6470">procedural terrain · instanced, culled trees</text>
+
+  <rect x="556" y="258" width="360" height="46" rx="8" fill="#ffffff" stroke="#9aa6b4"/>
+  <text x="736" y="279" text-anchor="middle" font-size="13" font-weight="600" fill="#1d232b">pilot input · 60 Hz</text>
+  <text x="736" y="296" text-anchor="middle" font-size="11" fill="#5b6470">keyboard or gamepad · trim · rate-limited stick</text>
+
+  <line x1="726" y1="99" x2="744" y2="99" stroke="#4a5563" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="831" y1="126" x2="831" y2="148" stroke="#4a5563" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <path d="M404 281 C 470 281, 470 99, 554 99" fill="none" stroke="#1f5f9e" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="480" y="62" text-anchor="middle" font-size="12" font-weight="600" fill="#1f5f9e">state</text>
+  <text x="480" y="78" text-anchor="middle" font-size="11" fill="#1f5f9e">96 B · UDP 47800</text>
+
+  <path d="M556 290 C 500 290, 490 350, 430 350 L 34 350 L 34 99 L 42 99" fill="none" stroke="#9a6400" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <text x="300" y="342" text-anchor="middle" font-size="12" font-weight="600" fill="#9a6400">input · 32 B · UDP 47801</text>
+
+  <rect x="24" y="376" width="912" height="70" rx="12" fill="#f7f8fa" stroke="#e1e5ea"/>
+  <text x="44" y="402" font-size="13" font-weight="700" fill="#1d232b">Offline</text>
+  <text x="44" y="424" font-size="12" fill="#3d4652">fsim_cli: trim → elevator doublet → CSV → tools/plot.py</text>
+  <text x="500" y="402" font-size="13" font-weight="700" fill="#1d232b">Measured on localhost</text>
+  <text x="500" y="424" font-size="12" fill="#3d4652">input → echo p50 8.5 ms, p99 22.7 ms · 0 packets lost · viewer ~300 FPS</text>
+</svg>

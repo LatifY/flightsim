@@ -3,6 +3,8 @@
 #include "scenario.hpp"
 
 #include "fsim/airplane.hpp"
+#include "fsim/autopilot_design.hpp"
+#include "fsim/autopilot_loop.hpp"
 #include "fsim/trim.hpp"
 
 #include <chrono>
@@ -55,6 +57,30 @@ namespace
         return {state, steps, wall.count()};
     }
 
+    RunSummary run_autopilot(const Airplane &airplane, const TrimPoint &trim_point, const Options &options, ostream &csv)
+    {
+        const AutopilotGains gains = design_autopilot(linearize(airplane, trim_point), trim_point);
+        AutopilotLoop loop{airplane, trim_point, gains};
+        const auto steps = static_cast<long>(lround(options.duration / autopilot_physics_step));
+        const auto record_every = static_cast<long>(lround(options.record_interval / autopilot_physics_step));
+
+        const auto start = chrono::steady_clock::now();
+        for (long i = 0; i <= steps; ++i)
+        {
+            const AutopilotTargets targets = autopilot_step_targets(options.airspeed, options.altitude, loop.time());
+            if (i % record_every == 0)
+            {
+                write_autopilot_csv_row(csv, loop.time(), loop.state(), loop.controls(), targets);
+            }
+            if (i < steps)
+            {
+                loop.advance(AutopilotMode::hold, targets);
+            }
+        }
+        const chrono::duration<double> wall = chrono::steady_clock::now() - start;
+        return {loop.state(), steps, wall.count()};
+    }
+
     void print_trim(const TrimPoint &point)
     {
         const double to_deg = 180.0 / numbers::pi;
@@ -101,8 +127,16 @@ int main(int argc, char **argv)
         cerr << "fsim_cli: cannot open " << options->output << '\n';
         return 1;
     }
-    write_csv_header(csv);
-    const RunSummary summary = run(airplane, *trim_point, *options, csv);
+    const bool autopilot = options->scenario == "autopilot";
+    if (autopilot)
+    {
+        write_autopilot_csv_header(csv);
+    }
+    else
+    {
+        write_csv_header(csv);
+    }
+    const RunSummary summary = autopilot ? run_autopilot(airplane, *trim_point, *options, csv) : run(airplane, *trim_point, *options, csv);
     print_summary(summary, *options);
     return 0;
 }

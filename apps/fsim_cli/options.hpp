@@ -18,6 +18,7 @@ namespace fsim::cli
         double doublet_width{1.0};
         double doublet_amplitude_deg{2.0};
         std::string output{"flight.csv"};
+        std::string scenario{"doublet"};
         bool show_help{false};
     };
 

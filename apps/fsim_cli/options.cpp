@@ -13,8 +13,13 @@ namespace fsim::cli
     {
         constexpr string_view usage = R"(usage: fsim_cli [options]
 
-Trims the Aerosonde for straight and level flight, applies an elevator doublet
-and writes the response to a CSV file.
+Trims the Aerosonde for straight and level flight, runs a scenario and writes
+the response to a CSV file.
+
+scenarios:
+  doublet     elevator doublet, controls fixed otherwise
+  autopilot   autopilot in hold mode: +20 m altitude at 5 s, +90 deg course
+              at 30 s, +5 m/s airspeed at 55 s (use --duration 80)
 
 options:
   --airspeed <m/s>        trim airspeed               (default 25)
@@ -25,6 +30,7 @@ options:
   --doublet-start <s>     doublet start time          (default 5)
   --doublet-width <s>     width of each half          (default 1)
   --doublet-deg <deg>     elevator amplitude          (default 2)
+  --scenario <name>       doublet or autopilot        (default doublet)
   --output <path>         CSV file                    (default flight.csv)
   --help                  show this text
 )";
@@ -71,7 +77,8 @@ options:
 
         bool is_valid(const Options &options)
         {
-            return options.airspeed > 0.0 && options.duration > 0.0 && options.time_step > 0.0 && options.record_interval >= options.time_step && options.doublet_width > 0.0;
+            return options.airspeed > 0.0 && options.duration > 0.0 && options.time_step > 0.0 && options.record_interval >= options.time_step && options.doublet_width > 0.0 &&
+                   (options.scenario == "doublet" || options.scenario == "autopilot");
         }
 
         optional<Options> fail(string_view message)
@@ -102,6 +109,11 @@ options:
             if (flag == "--output")
             {
                 options.output = string(value);
+                continue;
+            }
+            if (flag == "--scenario")
+            {
+                options.scenario = string(value);
                 continue;
             }
             double *field = numeric_field(options, flag);

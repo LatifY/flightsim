@@ -3,6 +3,7 @@ add_executable(fsim_tests
   atmosphere_test.cpp
   integration_test.cpp
   mat3_test.cpp
+  pid_test.cpp
   quat_test.cpp
   rigid_body_test.cpp
   trim_test.cpp

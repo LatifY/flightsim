@@ -3,11 +3,15 @@ add_library(fsim
   src/aerosonde.cpp
   src/airplane.cpp
   src/atmosphere.cpp
+  src/autopilot.cpp
+  src/autopilot_design.cpp
+  src/autopilot_loop.cpp
   src/math/mat3.cpp
   src/math/quat.cpp
   src/math/vec3.cpp
   src/pid.cpp
   src/rigid_body.cpp
+  src/sensors.cpp
   src/trim.cpp
   src/version.cpp
 )

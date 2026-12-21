@@ -18,6 +18,11 @@ namespace Flightsim.Viewer.Tests
             {
                 BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(Protocol.HeaderSize + 4 * i), BitConverter.SingleToInt32Bits(value(i)));
             }
+            bytes[96] = 2;
+            for (int i = 0; i < 3; ++i)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(100 + 4 * i), BitConverter.SingleToInt32Bits(value(20 + i)));
+            }
             return bytes;
         }
 
@@ -40,6 +45,20 @@ namespace Flightsim.Viewer.Tests
             Assert.AreEqual(16f, packet.Beta);
             Assert.AreEqual(17f, packet.Controls.Elevator);
             Assert.AreEqual(20f, packet.Controls.Throttle);
+            Assert.AreEqual(2, packet.Autopilot.Mode);
+            Assert.AreEqual(21f, packet.Autopilot.TargetAltitude);
+            Assert.AreEqual(23f, packet.Autopilot.TargetAirspeed);
+        }
+
+        [Test]
+        public void EncodesAutopilotCommandBytes()
+        {
+            byte[] bytes = Protocol.EncodeAutopilot(5, 0.0, new AutopilotStatus(2, 120f, 0f, 25f));
+
+            Assert.AreEqual(Protocol.AutopilotPacketSize, bytes.Length);
+            Assert.AreEqual(new byte[] { 0x53, 0x46, 0x02, 0x03 }, bytes[0..4]);
+            Assert.AreEqual(new byte[] { 0x02, 0x00, 0x00, 0x00 }, bytes[16..20]);
+            Assert.AreEqual(new byte[] { 0x00, 0x00, 0xF0, 0x42 }, bytes[20..24]);
         }
 
         [Test]
@@ -76,7 +95,7 @@ namespace Flightsim.Viewer.Tests
             byte[] bytes = Protocol.EncodeInput(0x01020304, 1.0, new ControlInputs(1f, 0f, -2f, 0.5f));
 
             Assert.AreEqual(Protocol.InputPacketSize, bytes.Length);
-            Assert.AreEqual(new byte[] { 0x53, 0x46, 0x01, 0x02 }, bytes[0..4]);
+            Assert.AreEqual(new byte[] { 0x53, 0x46, 0x02, 0x02 }, bytes[0..4]);
             Assert.AreEqual(new byte[] { 0x04, 0x03, 0x02, 0x01 }, bytes[4..8]);
             Assert.AreEqual(new byte[] { 0x00, 0x00, 0x80, 0x3F }, bytes[16..20]);
             Assert.AreEqual(new byte[] { 0x00, 0x00, 0x00, 0xC0 }, bytes[24..28]);

@@ -59,6 +59,41 @@ namespace Flightsim.Viewer
             return new TrimInput(pitch, roll, reset);
         }
 
+        public static AutopilotKeys ReadAutopilot()
+        {
+            AutopilotMode? mode = null;
+            int altitude = 0;
+            int course = 0;
+            int airspeed = 0;
+
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                mode = Pressed(keyboard.digit0Key, AutopilotMode.Off) ?? Pressed(keyboard.digit1Key, AutopilotMode.WingsLevel) ?? Pressed(keyboard.digit2Key, AutopilotMode.Hold);
+                altitude = Steps(keyboard.downArrowKey, keyboard.upArrowKey);
+                course = Steps(keyboard.leftArrowKey, keyboard.rightArrowKey);
+                airspeed = Steps(keyboard.minusKey, keyboard.equalsKey);
+            }
+
+            var gamepad = Gamepad.current;
+            if (gamepad != null)
+            {
+                mode ??= Pressed(gamepad.buttonEast, AutopilotMode.Off) ?? Pressed(gamepad.buttonWest, AutopilotMode.WingsLevel) ?? Pressed(gamepad.buttonNorth, AutopilotMode.Hold);
+            }
+
+            return new AutopilotKeys(mode, altitude, course, airspeed);
+        }
+
+        static AutopilotMode? Pressed(ButtonControl key, AutopilotMode mode)
+        {
+            return key.wasPressedThisFrame ? mode : (AutopilotMode?)null;
+        }
+
+        static int Steps(ButtonControl down, ButtonControl up)
+        {
+            return (up.wasPressedThisFrame ? 1 : 0) - (down.wasPressedThisFrame ? 1 : 0);
+        }
+
         static float Axis(ButtonControl negative, ButtonControl positive)
         {
             return (positive.isPressed ? 1f : 0f) - (negative.isPressed ? 1f : 0f);

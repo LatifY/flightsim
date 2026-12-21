@@ -48,6 +48,22 @@ namespace Flightsim.Viewer
         }
     }
 
+    public struct AutopilotStatus
+    {
+        public byte Mode;
+        public float TargetAltitude;
+        public float TargetCourse;
+        public float TargetAirspeed;
+
+        public AutopilotStatus(byte mode, float targetAltitude, float targetCourse, float targetAirspeed)
+        {
+            Mode = mode;
+            TargetAltitude = targetAltitude;
+            TargetCourse = targetCourse;
+            TargetAirspeed = targetAirspeed;
+        }
+    }
+
     public struct StatePacket
     {
         public uint Sequence;
@@ -60,5 +76,6 @@ namespace Flightsim.Viewer
         public float Alpha;
         public float Beta;
         public ControlInputs Controls;
+        public AutopilotStatus Autopilot;
     }
 }

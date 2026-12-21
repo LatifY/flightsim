@@ -7,13 +7,17 @@ namespace Flightsim.Viewer
     public static class Protocol
     {
         public const ushort Magic = 0x4653;
-        public const byte Version = 1;
+        public const byte Version = 2;
         public const int HeaderSize = 16;
-        public const int StatePacketSize = 96;
+        public const int AutopilotBlockSize = 16;
+        public const int StatePacketSize = HeaderSize + 20 * 4 + AutopilotBlockSize;
         public const int InputPacketSize = 32;
+        public const int AutopilotPacketSize = HeaderSize + AutopilotBlockSize;
 
         const byte StateType = 1;
         const byte InputType = 2;
+        const byte AutopilotType = 3;
+        const int AutopilotPadding = 3;
 
         public static bool TryDecodeState(ReadOnlySpan<byte> bytes, out StatePacket packet)
         {
@@ -36,6 +40,7 @@ namespace Flightsim.Viewer
                 Alpha = reader.Next(),
                 Beta = reader.Next(),
                 Controls = new ControlInputs(reader.Next(), reader.Next(), reader.Next(), reader.Next()),
+                Autopilot = reader.NextAutopilot(),
             };
             return true;
         }
@@ -49,6 +54,19 @@ namespace Flightsim.Viewer
             WriteFloat(span, HeaderSize + 4, controls.Aileron);
             WriteFloat(span, HeaderSize + 8, controls.Rudder);
             WriteFloat(span, HeaderSize + 12, controls.Throttle);
+            return bytes;
+        }
+
+        public static byte[] EncodeAutopilot(uint sequence, double simTime, AutopilotStatus status)
+        {
+            var bytes = new byte[AutopilotPacketSize];
+            var span = bytes.AsSpan();
+            WriteHeader(span, AutopilotType, sequence, simTime);
+            span[HeaderSize] = status.Mode;
+            int floats = HeaderSize + 1 + AutopilotPadding;
+            WriteFloat(span, floats, status.TargetAltitude);
+            WriteFloat(span, floats + 4, status.TargetCourse);
+            WriteFloat(span, floats + 8, status.TargetAirspeed);
             return bytes;
         }
 
@@ -87,6 +105,13 @@ namespace Flightsim.Viewer
                 float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(remaining));
                 remaining = remaining.Slice(4);
                 return value;
+            }
+
+            public AutopilotStatus NextAutopilot()
+            {
+                byte mode = remaining[0];
+                remaining = remaining.Slice(1 + AutopilotPadding);
+                return new AutopilotStatus(mode, Next(), Next(), Next());
             }
         }
     }

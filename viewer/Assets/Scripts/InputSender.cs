@@ -19,7 +19,16 @@ namespace Flightsim.Viewer
 
         public void Send(ControlInputs controls, double simTime)
         {
-            byte[] packet = Protocol.EncodeInput(sequence++, simTime, controls);
+            Transmit(Protocol.EncodeInput(sequence++, simTime, controls));
+        }
+
+        public void SendAutopilot(AutopilotStatus command, double simTime)
+        {
+            Transmit(Protocol.EncodeAutopilot(sequence++, simTime, command));
+        }
+
+        void Transmit(byte[] packet)
+        {
             try
             {
                 client.Send(packet, packet.Length, server);

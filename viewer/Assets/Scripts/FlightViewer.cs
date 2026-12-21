@@ -8,6 +8,7 @@ namespace Flightsim.Viewer
     {
         const int SnapshotCapacity = 64;
         const double LinkTimeout = 1.0;
+        const double AutopilotCommandPeriod = 0.1;
 
         [SerializeField] int statePort = 47800;
         [SerializeField] string serverHost = "127.0.0.1";
@@ -27,6 +28,8 @@ namespace Flightsim.Viewer
         string networkError;
         PilotAxes stick;
         Trim trim;
+        readonly AutopilotPanel autopilot = new AutopilotPanel();
+        double nextAutopilotTime;
         float throttle;
         bool hasThrottle;
         double nextInputTime;
@@ -80,6 +83,7 @@ namespace Flightsim.Viewer
             chaseCamera.TrackVelocity(view.Rotation * Frames.BodyToUnity(view.Packet.VelocityBody));
             aircraft.Animate(view.Packet.Controls, Time.unscaledDeltaTime);
             SendPilotInput(now);
+            SendAutopilot(now, view);
             hud.Show(HudReadout.From(view.Packet, LinkText(now), trim));
         }
 
@@ -145,6 +149,20 @@ namespace Flightsim.Viewer
 
             nextInputTime = Math.Max(nextInputTime + 1.0 / inputRate, now);
             sender.Send(ControlMapping.ToStick(trim.Apply(stick), throttle), clock.Time);
+        }
+
+        void SendAutopilot(double now, Snapshot view)
+        {
+            Vector3 velocity = view.Rotation * Frames.BodyToUnity(view.Packet.VelocityBody);
+            var current = new FlightCondition(Frames.Altitude(view.Packet.PositionNed), Mathf.Atan2(velocity.x, velocity.z), view.Packet.Airspeed);
+            bool changed = autopilot.Apply(PilotInput.ReadAutopilot(), current);
+            if (!changed && now < nextAutopilotTime)
+            {
+                return;
+            }
+
+            nextAutopilotTime = now + AutopilotCommandPeriod;
+            sender.SendAutopilot(autopilot.Command, clock.Time);
         }
 
         string LinkText(double now)

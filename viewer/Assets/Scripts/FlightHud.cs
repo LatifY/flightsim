@@ -8,7 +8,7 @@ namespace Flightsim.Viewer
         const float PixelsPerDegree = 10f;
         const float LadderStep = 10f;
         const float LadderRange = 25f;
-        const string Help = "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl throttle   T/G pitch trim   Z/C roll trim   X reset trim";
+        const string Help = "W/S A/D Q/E fly   Shift/Ctrl throttle   T/G Z/C X trim   0/1/2 autopilot off/level/hold   arrows -/= targets";
 
         static readonly Color HudColor = new Color(0.35f, 1f, 0.45f, 0.95f);
         static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.55f);
@@ -93,6 +93,21 @@ namespace Flightsim.Viewer
             DrawText(new Rect(center.x - offset - boxWidth, center.y - boxHeight * 0.5f, boxWidth, boxHeight), $"SPD {readout.Airspeed:0.0}", centered);
             DrawText(new Rect(center.x + offset, center.y - boxHeight * 0.5f, boxWidth, boxHeight), $"ALT {readout.Altitude:0}", centered);
             DrawText(new Rect(center.x - boxWidth * 0.5f, 60f * scale, boxWidth, boxHeight), $"HDG {readout.Heading:000}", centered);
+            DrawText(new Rect(center.x - 400f * scale, 100f * scale, 800f * scale, boxHeight), AutopilotText(readout.Autopilot), centered);
+        }
+
+        static string AutopilotText(AutopilotStatus status)
+        {
+            switch ((AutopilotMode)status.Mode)
+            {
+                case AutopilotMode.WingsLevel:
+                    return "AP WINGS LEVEL";
+                case AutopilotMode.Hold:
+                    float course = Frames.HeadingDegrees(status.TargetCourse);
+                    return $"AP HOLD   ALT {status.TargetAltitude:0}   CRS {course:000}   SPD {status.TargetAirspeed:0}";
+                default:
+                    return "AP OFF";
+            }
         }
 
         void DrawControls()

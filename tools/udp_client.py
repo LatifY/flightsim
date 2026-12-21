@@ -6,13 +6,16 @@ import sys
 import time
 
 MAGIC = 0x4653
-VERSION = 1
+VERSION = 2
 TYPE_STATE = 1
 TYPE_INPUT = 2
+TYPE_AUTOPILOT = 3
 HEADER = struct.Struct("<HBBId")
-STATE = struct.Struct("<20f")
+STATE = struct.Struct("<20fB3x3f")
 INPUT = struct.Struct("<4f")
+AUTOPILOT = struct.Struct("<B3x3f")
 STATE_SIZE = HEADER.size + STATE.size
+MARKER_ALTITUDE = 123.0
 
 
 class Stats:
@@ -67,6 +70,10 @@ def decode_state(data):
 
 def encode_input(seq, elevator, aileron, rudder, throttle):
     return HEADER.pack(MAGIC, VERSION, TYPE_INPUT, seq, 0.0) + INPUT.pack(elevator, aileron, rudder, throttle)
+
+
+def encode_autopilot(seq, mode, altitude, course, airspeed):
+    return HEADER.pack(MAGIC, VERSION, TYPE_AUTOPILOT, seq, 0.0) + AUTOPILOT.pack(mode, altitude, course, airspeed)
 
 
 def free_udp_port():
@@ -135,6 +142,8 @@ def run_end_to_end(args):
         server = subprocess.Popen(command, stdout=subprocess.DEVNULL)
         try:
             stats = Stats()
+            time.sleep(0.3)
+            sock.sendto(encode_autopilot(0, 0, MARKER_ALTITUDE, 0.0, 25.0), ("127.0.0.1", input_port))
             started = time.monotonic()
             commanded_throttle = 0.9
             sender = lambda now: (0.0, 0.0, 0.0, commanded_throttle) if now - started > args.seconds / 2 else None
@@ -150,6 +159,8 @@ def run_end_to_end(args):
         failures.append("lost, reordered or rejected packets on localhost")
     if stats.last_state is None or abs(stats.last_state[1][19] - commanded_throttle) > 1e-6:
         failures.append("throttle echo does not match the pilot input")
+    if stats.last_state is None or stats.last_state[1][20] != 0 or stats.last_state[1][21] != MARKER_ALTITUDE:
+        failures.append("autopilot command was not echoed in the state stream")
     for failure in failures:
         print(f"FAIL: {failure}")
     return 1 if failures else 0

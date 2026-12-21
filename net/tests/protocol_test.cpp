@@ -30,6 +30,7 @@ namespace fsim::net
                     .alpha = 0.054f,
                     .beta = -0.001f,
                     .controls = {-0.135f, 0.006f, -0.0006f, 0.774f},
+                    .autopilot = {.mode = 2, .target_altitude = 120.0f, .target_course = 1.57f, .target_airspeed = 27.0f},
                 },
             };
         }
@@ -37,8 +38,9 @@ namespace fsim::net
         TEST(Protocol, PacketSizesMatchTheSpecification)
         {
             EXPECT_EQ(header_size, 16u);
-            EXPECT_EQ(state_packet_size, 96u);
+            EXPECT_EQ(state_packet_size, 112u);
             EXPECT_EQ(input_packet_size, 32u);
+            EXPECT_EQ(autopilot_packet_size, 32u);
         }
 
         TEST(Protocol, HeaderIsLittleEndianFieldByField)
@@ -81,6 +83,36 @@ namespace fsim::net
             EXPECT_EQ(decoded->payload.alpha, original.payload.alpha);
             EXPECT_EQ(decoded->payload.beta, original.payload.beta);
             EXPECT_EQ(decoded->payload.controls, original.payload.controls);
+            EXPECT_EQ(decoded->payload.autopilot.mode, 2u);
+            EXPECT_EQ(decoded->payload.autopilot.target_altitude, 120.0f);
+            EXPECT_EQ(decoded->payload.autopilot.target_course, 1.57f);
+            EXPECT_EQ(decoded->payload.autopilot.target_airspeed, 27.0f);
+        }
+
+        TEST(Protocol, AutopilotBlockFollowsTheControlsWithPadding)
+        {
+            const StateBytes bytes = encode(sample_state_packet());
+            EXPECT_EQ(at(bytes, 96), 2);
+            EXPECT_EQ(at(bytes, 97), 0);
+            EXPECT_EQ(at(bytes, 98), 0);
+            EXPECT_EQ(at(bytes, 99), 0);
+            EXPECT_EQ(at(bytes, 100), 0x00);
+            EXPECT_EQ(at(bytes, 101), 0x00);
+            EXPECT_EQ(at(bytes, 102), 0xF0);
+            EXPECT_EQ(at(bytes, 103), 0x42);
+        }
+
+        TEST(Protocol, AutopilotPacketRoundTripsAndKeepsItsType)
+        {
+            const AutopilotPacket original{{PacketType::autopilot, 9, 1.5}, {.mode = 1, .target_altitude = 100.0f, .target_course = -0.5f, .target_airspeed = 25.0f}};
+            const AutopilotBytes bytes = encode(original);
+            EXPECT_EQ(at(bytes, 3), 3);
+            const optional<AutopilotPacket> decoded = decode_autopilot(bytes);
+            ASSERT_TRUE(decoded);
+            EXPECT_EQ(decoded->payload.mode, 1u);
+            EXPECT_EQ(decoded->payload.target_course, -0.5f);
+            EXPECT_FALSE(decode_input(bytes));
+            EXPECT_FALSE(decode_autopilot(encode(InputPacket{{PacketType::input, 1, 0.0}, {}})));
         }
 
         TEST(Protocol, InputPacketRoundTrips)

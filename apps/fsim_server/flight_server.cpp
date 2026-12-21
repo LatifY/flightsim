@@ -4,6 +4,9 @@
 
 #include "fsim/aero.hpp"
 #include "fsim/atmosphere.hpp"
+#include "fsim/autopilot_design.hpp"
+#include "fsim/autopilot_loop.hpp"
+#include "fsim/sensors.hpp"
 
 #include <array>
 #include <chrono>
@@ -37,6 +40,17 @@ namespace fsim::server
             return chrono::duration_cast<Clock::duration>(chrono::duration<double>(physics_step));
         }
 
+        constexpr auto autopilot_period = static_cast<float>(physics_step * steps_per_autopilot_update);
+
+        optional<AutopilotMode> to_mode(uint8_t value)
+        {
+            if (value > static_cast<uint8_t>(AutopilotMode::hold))
+            {
+                return nullopt;
+            }
+            return static_cast<AutopilotMode>(value);
+        }
+
         string percentiles(const TimingStats &stats)
         {
             return format("p50 {:.1f}  p99 {:.1f}  max {:.1f} us", stats.percentile(0.5), stats.percentile(0.99), stats.max());
@@ -44,7 +58,8 @@ namespace fsim::server
     }
 
     FlightServer::FlightServer(const Airplane &airplane, const TrimPoint &trim_point, UdpSocket socket, Endpoint client, double duration)
-        : airplane_{airplane}, trim_point_{trim_point}, socket_{std::move(socket)}, client_{client}, duration_{duration}, state_{trim_point.state}
+        : airplane_{airplane}, trim_point_{trim_point}, socket_{std::move(socket)}, client_{client}, duration_{duration}, state_{trim_point.state},
+          autopilot_{design_autopilot(linearize(airplane, trim_point), trim_point)}, autopilot_controls_{trim_point.controls}
     {
     }
 
@@ -94,21 +109,41 @@ namespace fsim::server
         array<byte, 64> buffer{};
         while (const optional<size_t> size = socket_.receive(buffer))
         {
-            const optional<net::InputPacket> packet = net::decode_input(span<const byte>(buffer).first(*size));
-            if (packet)
-            {
-                pilot_input_ = packet->payload;
-                last_input_time_ = sim_time();
-                ++inputs_received_;
-            }
-            else
-            {
-                ++inputs_rejected_;
-            }
+            accept(span<const byte>(buffer).first(*size));
         }
     }
 
-    Controls FlightServer::current_controls() const noexcept
+    void FlightServer::accept(span<const byte> datagram)
+    {
+        if (const optional<net::InputPacket> input = net::decode_input(datagram))
+        {
+            pilot_input_ = input->payload;
+            last_input_time_ = sim_time();
+            ++inputs_received_;
+            return;
+        }
+        const optional<net::AutopilotPacket> command = net::decode_autopilot(datagram);
+        if (command && to_mode(command->payload.mode))
+        {
+            autopilot_command_ = command->payload;
+            ++autopilot_commands_;
+            return;
+        }
+        ++inputs_rejected_;
+    }
+
+    Controls FlightServer::current_controls()
+    {
+        const AutopilotMode mode = *to_mode(autopilot_command_.mode);
+        if (steps_ % steps_per_autopilot_update == 0)
+        {
+            const AutopilotTargets targets{autopilot_command_.target_altitude, autopilot_command_.target_course, autopilot_command_.target_airspeed};
+            autopilot_controls_ = to_controls(autopilot_.step(mode, sense(state_), targets, autopilot_period));
+        }
+        return mode == AutopilotMode::off ? pilot_or_trim_controls() : autopilot_controls_;
+    }
+
+    Controls FlightServer::pilot_or_trim_controls() const noexcept
     {
         return active_controls(trim_point_.controls, pilot_input_, sim_time() - last_input_time_);
     }
@@ -123,6 +158,7 @@ namespace fsim::server
         if (needs_reset(state_))
         {
             state_ = trim_point_.state;
+            autopilot_.reset();
             ++resets_;
         }
         if (broadcast_ticker_.due(sim_time()))
@@ -136,7 +172,7 @@ namespace fsim::server
         const double density = isa(altitude(state_)).density;
         const net::StatePacket packet{
             {net::PacketType::state, sequence_++, sim_time()},
-            net::make_state_payload(state_, air_data(state_.velocity_body, density), controls),
+            net::make_state_payload(state_, air_data(state_.velocity_body, density), controls, autopilot_command_),
         };
         if (!socket_.send_to(client_, net::encode(packet)))
         {
@@ -157,7 +193,7 @@ namespace fsim::server
         const double simulated = sim_time();
         cout << format("summary   sim {:.2f} s in wall {:.2f} s, {} steps, {} state packets, {} send failures\n",
                        simulated, wall_seconds, steps_, sequence_, send_failures_)
-             << format("inputs    {} accepted, {} rejected, {} resets\n", inputs_received_, inputs_rejected_, resets_)
+             << format("inputs    {} accepted, {} autopilot commands, {} rejected, {} resets\n", inputs_received_, autopilot_commands_, inputs_rejected_, resets_)
              << format("step      {}\n", percentiles(step_micros_))
              << format("wake late {}\n", percentiles(wake_lateness_micros_))
              << format("dropped   {:.3f} s of backlog\n", physics_clock_.dropped_time())

@@ -99,6 +99,11 @@ namespace fsim::net
                 return bit_cast<double>(little_endian(8));
             }
 
+            void skip(size_t count) noexcept
+            {
+                offset_ += count;
+            }
+
             template <size_t N>
             void f32s(array<float, N> &values) noexcept
             {
@@ -146,6 +151,31 @@ namespace fsim::net
             return Header{expected, sequence, sim_time};
         }
 
+        constexpr size_t autopilot_padding = 3;
+
+        void write_autopilot(ByteWriter &writer, const AutopilotStatus &status) noexcept
+        {
+            writer.u8(status.mode);
+            for (size_t i = 0; i < autopilot_padding; ++i)
+            {
+                writer.u8(0);
+            }
+            writer.f32(status.target_altitude);
+            writer.f32(status.target_course);
+            writer.f32(status.target_airspeed);
+        }
+
+        AutopilotStatus read_autopilot(ByteReader &reader) noexcept
+        {
+            AutopilotStatus status;
+            status.mode = reader.u8();
+            reader.skip(autopilot_padding);
+            status.target_altitude = reader.f32();
+            status.target_course = reader.f32();
+            status.target_airspeed = reader.f32();
+            return status;
+        }
+
         array<float, 3> to_floats(const Vec3 &v) noexcept
         {
             return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
@@ -166,6 +196,7 @@ namespace fsim::net
         writer.f32(p.alpha);
         writer.f32(p.beta);
         writer.f32s(p.controls);
+        write_autopilot(writer, p.autopilot);
         return bytes;
     }
 
@@ -178,6 +209,15 @@ namespace fsim::net
         writer.f32(packet.payload.aileron);
         writer.f32(packet.payload.rudder);
         writer.f32(packet.payload.throttle);
+        return bytes;
+    }
+
+    AutopilotBytes encode(const AutopilotPacket &packet) noexcept
+    {
+        AutopilotBytes bytes{};
+        ByteWriter writer{bytes};
+        write_header(writer, {PacketType::autopilot, packet.header.sequence, packet.header.sim_time});
+        write_autopilot(writer, packet.payload);
         return bytes;
     }
 
@@ -203,6 +243,7 @@ namespace fsim::net
         p.alpha = reader.f32();
         p.beta = reader.f32();
         reader.f32s(p.controls);
+        p.autopilot = read_autopilot(reader);
         return packet;
     }
 
@@ -226,7 +267,22 @@ namespace fsim::net
         return packet;
     }
 
-    StatePayload make_state_payload(const State &state, const AirData &air, const Controls &controls) noexcept
+    optional<AutopilotPacket> decode_autopilot(span<const byte> bytes) noexcept
+    {
+        if (bytes.size() != autopilot_packet_size)
+        {
+            return nullopt;
+        }
+        ByteReader reader{bytes};
+        const optional<Header> header = read_header(reader, PacketType::autopilot);
+        if (!header)
+        {
+            return nullopt;
+        }
+        return AutopilotPacket{*header, read_autopilot(reader)};
+    }
+
+    StatePayload make_state_payload(const State &state, const AirData &air, const Controls &controls, const AutopilotStatus &autopilot) noexcept
     {
         const Quat &q = state.attitude;
         return {
@@ -239,6 +295,7 @@ namespace fsim::net
             .beta = static_cast<float>(air.beta),
             .controls = {static_cast<float>(controls.elevator), static_cast<float>(controls.aileron),
                          static_cast<float>(controls.rudder), static_cast<float>(controls.throttle)},
+            .autopilot = autopilot,
         };
     }
 

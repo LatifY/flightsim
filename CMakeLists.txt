@@ -50,6 +50,7 @@ endif()
 
 add_subdirectory(core)
 add_subdirectory(net)
+add_subdirectory(hil)
 
 if(FSIM_BUILD_BENCH)
   add_subdirectory(bench)

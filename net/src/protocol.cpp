@@ -1,7 +1,6 @@
 #include "fsim/net/protocol.hpp"
 
-#include <bit>
-#include <limits>
+#include "fsim/byte_io.hpp"
 
 using namespace std;
 
@@ -9,125 +8,6 @@ namespace fsim::net
 {
     namespace
     {
-        static_assert(numeric_limits<float>::is_iec559 && numeric_limits<double>::is_iec559);
-
-        class ByteWriter
-        {
-        public:
-            explicit ByteWriter(span<byte> out) noexcept
-                : out_{out}
-            {
-            }
-
-            void u8(uint8_t value) noexcept
-            {
-                out_[offset_++] = static_cast<byte>(value);
-            }
-
-            void u16(uint16_t value) noexcept
-            {
-                little_endian(value, 2);
-            }
-
-            void u32(uint32_t value) noexcept
-            {
-                little_endian(value, 4);
-            }
-
-            void f32(float value) noexcept
-            {
-                little_endian(bit_cast<uint32_t>(value), 4);
-            }
-
-            void f64(double value) noexcept
-            {
-                little_endian(bit_cast<uint64_t>(value), 8);
-            }
-
-            template <size_t N>
-            void f32s(const array<float, N> &values) noexcept
-            {
-                for (const float value : values)
-                {
-                    f32(value);
-                }
-            }
-
-        private:
-            void little_endian(uint64_t value, int byte_count) noexcept
-            {
-                for (int i = 0; i < byte_count; ++i)
-                {
-                    out_[offset_++] = static_cast<byte>((value >> (8 * i)) & 0xFF);
-                }
-            }
-
-            span<byte> out_;
-            size_t offset_{0};
-        };
-
-        class ByteReader
-        {
-        public:
-            explicit ByteReader(span<const byte> in) noexcept
-                : in_{in}
-            {
-            }
-
-            uint8_t u8() noexcept
-            {
-                return static_cast<uint8_t>(in_[offset_++]);
-            }
-
-            uint16_t u16() noexcept
-            {
-                return static_cast<uint16_t>(little_endian(2));
-            }
-
-            uint32_t u32() noexcept
-            {
-                return static_cast<uint32_t>(little_endian(4));
-            }
-
-            float f32() noexcept
-            {
-                return bit_cast<float>(static_cast<uint32_t>(little_endian(4)));
-            }
-
-            double f64() noexcept
-            {
-                return bit_cast<double>(little_endian(8));
-            }
-
-            void skip(size_t count) noexcept
-            {
-                offset_ += count;
-            }
-
-            template <size_t N>
-            void f32s(array<float, N> &values) noexcept
-            {
-                for (float &value : values)
-                {
-                    value = f32();
-                }
-            }
-
-        private:
-            uint64_t little_endian(int byte_count) noexcept
-            {
-                uint64_t value = 0;
-                for (int i = 0; i < byte_count; ++i)
-                {
-                    value |= static_cast<uint64_t>(in_[offset_++]) << (8 * i);
-                }
-                return value;
-            }
-
-            span<const byte> in_;
-            size_t offset_{0};
-        };
-
         void write_header(ByteWriter &writer, const Header &header) noexcept
         {
             writer.u16(magic);

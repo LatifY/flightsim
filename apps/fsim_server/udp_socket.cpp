@@ -1,12 +1,9 @@
 #include "udp_socket.hpp"
 
 #include <arpa/inet.h>
-#include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <unistd.h>
 
-#include <cerrno>
 #include <utility>
 
 using namespace std;
@@ -23,12 +20,6 @@ namespace fsim::server
             address.sin_port = htons(endpoint.port);
             return address;
         }
-
-        bool make_non_blocking(int descriptor) noexcept
-        {
-            const int flags = fcntl(descriptor, F_GETFL, 0);
-            return flags >= 0 && fcntl(descriptor, F_SETFL, flags | O_NONBLOCK) == 0;
-        }
     }
 
     optional<Endpoint> parse_endpoint(const string &ipv4, uint16_t port)
@@ -43,61 +34,30 @@ namespace fsim::server
 
     optional<UdpSocket> UdpSocket::open(uint16_t local_port)
     {
-        const int descriptor = socket(AF_INET, SOCK_DGRAM, 0);
-        if (descriptor < 0)
-        {
-            return nullopt;
-        }
-        UdpSocket udp{descriptor};
+        FileDescriptor descriptor{socket(AF_INET, SOCK_DGRAM, 0)};
         const sockaddr_in address = to_sockaddr({INADDR_ANY, local_port});
-        if (::bind(descriptor, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0 || !make_non_blocking(descriptor))
+        if (!descriptor.valid() || ::bind(descriptor.get(), reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0 || !make_non_blocking(descriptor))
         {
             return nullopt;
         }
-        return udp;
+        return UdpSocket{std::move(descriptor)};
     }
 
-    UdpSocket::UdpSocket(int descriptor) noexcept
-        : descriptor_{descriptor}
+    UdpSocket::UdpSocket(FileDescriptor descriptor) noexcept
+        : descriptor_{std::move(descriptor)}
     {
-    }
-
-    UdpSocket::UdpSocket(UdpSocket &&other) noexcept
-        : descriptor_{exchange(other.descriptor_, -1)}
-    {
-    }
-
-    UdpSocket &UdpSocket::operator=(UdpSocket &&other) noexcept
-    {
-        if (this != &other)
-        {
-            if (descriptor_ >= 0)
-            {
-                close(descriptor_);
-            }
-            descriptor_ = exchange(other.descriptor_, -1);
-        }
-        return *this;
-    }
-
-    UdpSocket::~UdpSocket()
-    {
-        if (descriptor_ >= 0)
-        {
-            close(descriptor_);
-        }
     }
 
     bool UdpSocket::send_to(const Endpoint &endpoint, span<const byte> bytes) noexcept
     {
         const sockaddr_in address = to_sockaddr(endpoint);
-        const ssize_t sent = sendto(descriptor_, bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&address), sizeof(address));
+        const ssize_t sent = sendto(descriptor_.get(), bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&address), sizeof(address));
         return sent == static_cast<ssize_t>(bytes.size());
     }
 
     optional<size_t> UdpSocket::receive(span<byte> buffer) noexcept
     {
-        const ssize_t received = recv(descriptor_, buffer.data(), buffer.size(), 0);
+        const ssize_t received = recv(descriptor_.get(), buffer.data(), buffer.size(), 0);
         if (received < 0)
         {
             return nullopt;
@@ -109,7 +69,7 @@ namespace fsim::server
     {
         sockaddr_in address{};
         socklen_t length = sizeof(address);
-        if (getsockname(descriptor_, reinterpret_cast<sockaddr *>(&address), &length) != 0)
+        if (getsockname(descriptor_.get(), reinterpret_cast<sockaddr *>(&address), &length) != 0)
         {
             return 0;
         }

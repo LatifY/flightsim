@@ -1,5 +1,7 @@
 #pragma once
 
+#include "file_descriptor.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -22,20 +24,14 @@ namespace fsim::server
     public:
         static std::optional<UdpSocket> open(std::uint16_t local_port);
 
-        UdpSocket(const UdpSocket &) = delete;
-        UdpSocket &operator=(const UdpSocket &) = delete;
-        UdpSocket(UdpSocket &&other) noexcept;
-        UdpSocket &operator=(UdpSocket &&other) noexcept;
-        ~UdpSocket();
-
         bool send_to(const Endpoint &endpoint, std::span<const std::byte> bytes) noexcept;
         std::optional<std::size_t> receive(std::span<std::byte> buffer) noexcept;
         std::uint16_t local_port() const noexcept;
 
     private:
-        explicit UdpSocket(int descriptor) noexcept;
+        explicit UdpSocket(FileDescriptor descriptor) noexcept;
 
-        int descriptor_{-1};
+        FileDescriptor descriptor_;
     };
 
 }

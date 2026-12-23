@@ -58,13 +58,23 @@ int main(int argc, char **argv)
         return fail("trim did not converge");
     }
 
+    optional<SerialPort> board;
+    if (!options->hil_device.empty())
+    {
+        board = SerialPort::open(options->hil_device, options->baud);
+        if (!board)
+        {
+            return fail("cannot open serial port " + options->hil_device);
+        }
+    }
+
     signal(SIGINT, request_stop);
     signal(SIGTERM, request_stop);
     cout << format("fsim_server: input on udp {}, state to {}:{}, 200 Hz physics, 60 Hz state\n",
                    socket->local_port(), options->client, options->state_port)
          << flush;
 
-    FlightServer server{airplane, *trim_point, std::move(*socket), *client, options->duration};
+    FlightServer server{airplane, *trim_point, std::move(*socket), *client, options->duration, std::move(board)};
     server.run(stop_requested);
     return 0;
 }

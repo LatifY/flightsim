@@ -16,6 +16,8 @@ namespace fsim::server
         std::uint16_t input_port{47801};
         std::uint16_t state_port{47800};
         std::string client{"127.0.0.1"};
+        std::string hil_device{};
+        std::uint32_t baud{921600};
         bool show_help{false};
     };
 

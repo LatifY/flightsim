@@ -23,6 +23,8 @@ options:
   --airspeed <m/s>        trim airspeed                   (default 25)
   --altitude <m>          trim altitude                   (default 100)
   --duration <s>          stop after this much sim time   (default 0 = run until Ctrl+C)
+  --hil <device>          run the autopilot on a board behind this serial port
+  --baud <rate>           serial speed                    (default 921600)
   --help                  show this text
 )";
 
@@ -70,6 +72,15 @@ options:
             {
                 options.client = string(value);
                 return true;
+            }
+            if (flag == "--hil")
+            {
+                options.hil_device = string(value);
+                return !value.empty();
+            }
+            if (flag == "--baud")
+            {
+                return parse_into(value, options.baud);
             }
             for (const NumberFlag &candidate : number_flags)
             {

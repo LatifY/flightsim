@@ -21,23 +21,21 @@ namespace fsim::server
 {
     namespace
     {
-        using Clock = chrono::steady_clock;
-
         constexpr auto report_interval = chrono::seconds{5};
 
-        double seconds_between(Clock::time_point from, Clock::time_point to)
+        double seconds_between(chrono::steady_clock::time_point from, chrono::steady_clock::time_point to)
         {
             return chrono::duration<double>(to - from).count();
         }
 
-        double micros_between(Clock::time_point from, Clock::time_point to)
+        double micros_between(chrono::steady_clock::time_point from, chrono::steady_clock::time_point to)
         {
             return chrono::duration<double, micro>(to - from).count();
         }
 
-        Clock::duration tick_length()
+        chrono::steady_clock::duration tick_length()
         {
-            return chrono::duration_cast<Clock::duration>(chrono::duration<double>(physics_step));
+            return chrono::duration_cast<chrono::steady_clock::duration>(chrono::duration<double>(physics_step));
         }
 
         constexpr auto autopilot_period = static_cast<float>(physics_step * steps_per_autopilot_update);
@@ -57,23 +55,28 @@ namespace fsim::server
         }
     }
 
-    FlightServer::FlightServer(const Airplane &airplane, const TrimPoint &trim_point, UdpSocket socket, Endpoint client, double duration)
+    FlightServer::FlightServer(const Airplane &airplane, const TrimPoint &trim_point, UdpSocket socket, Endpoint client, double duration, optional<SerialPort> board)
         : airplane_{airplane}, trim_point_{trim_point}, socket_{std::move(socket)}, client_{client}, duration_{duration}, state_{trim_point.state},
-          autopilot_{design_autopilot(linearize(airplane, trim_point), trim_point)}, autopilot_controls_{trim_point.controls}
+          gains_{design_autopilot(linearize(airplane, trim_point), trim_point)}, autopilot_{gains_}, autopilot_controls_{trim_point.controls}
     {
+        if (board)
+        {
+            board_.emplace(HilLink{std::move(*board), HilSession{gains_}});
+        }
     }
 
     void FlightServer::run(const volatile sig_atomic_t &stop_requested)
     {
         const Clock::duration tick = tick_length();
         const Clock::time_point start = Clock::now();
+        start_ = start;
         Clock::time_point previous = start;
         Clock::time_point next_wake = start + tick;
         Clock::time_point next_report = start + report_interval;
 
         while (stop_requested == 0 && !finished())
         {
-            this_thread::sleep_until(next_wake);
+            wait_until(next_wake);
             const Clock::time_point now = Clock::now();
             wake_lateness_micros_.add(micros_between(next_wake, now));
             next_wake = max(next_wake + tick, now);
@@ -92,6 +95,43 @@ namespace fsim::server
             }
         }
         print_summary(seconds_between(start, Clock::now()));
+    }
+
+    void FlightServer::wait_until(Clock::time_point wake)
+    {
+        while (board_ && board_->port.connected() && Clock::now() < wake)
+        {
+            if (board_->port.wait_readable(wake - Clock::now()))
+            {
+                read_board();
+            }
+        }
+        this_thread::sleep_until(wake);
+    }
+
+    void FlightServer::read_board()
+    {
+        array<byte, 256> buffer{};
+        for (const byte value : board_->port.read(buffer))
+        {
+            if (const optional<hil::EncodedFrame> reply = board_->session.receive(value, wall_time()))
+            {
+                send_to_board(*reply);
+            }
+        }
+    }
+
+    void FlightServer::send_to_board(const hil::EncodedFrame &frame)
+    {
+        if (!board_->port.write(frame.data()))
+        {
+            ++board_write_failures_;
+        }
+    }
+
+    double FlightServer::wall_time() const noexcept
+    {
+        return seconds_between(start_, Clock::now());
     }
 
     double FlightServer::sim_time() const noexcept
@@ -135,12 +175,36 @@ namespace fsim::server
     Controls FlightServer::current_controls()
     {
         const AutopilotMode mode = *to_mode(autopilot_command_.mode);
+        const Controls automatic = autopilot_controls(mode);
+        return mode == AutopilotMode::off ? pilot_or_trim_controls() : automatic;
+    }
+
+    Controls FlightServer::autopilot_controls(AutopilotMode mode)
+    {
+        const AutopilotTargets targets{autopilot_command_.target_altitude, autopilot_command_.target_course, autopilot_command_.target_airspeed};
+        if (board_)
+        {
+            return board_controls(mode, targets);
+        }
         if (steps_ % steps_per_autopilot_update == 0)
         {
-            const AutopilotTargets targets{autopilot_command_.target_altitude, autopilot_command_.target_course, autopilot_command_.target_airspeed};
             autopilot_controls_ = to_controls(autopilot_.step(mode, sense(state_), targets, autopilot_period));
         }
-        return mode == AutopilotMode::off ? pilot_or_trim_controls() : autopilot_controls_;
+        return autopilot_controls_;
+    }
+
+    Controls FlightServer::board_controls(AutopilotMode mode, const AutopilotTargets &targets)
+    {
+        if (steps_ % steps_per_autopilot_update == 0 && board_->port.connected())
+        {
+            send_to_board(board_->session.sensor_frame({sense(state_), mode, targets}, wall_time()));
+        }
+        const optional<SurfaceCommand> command = board_->session.command(wall_time());
+        if (!command)
+        {
+            ++board_fallback_steps_;
+        }
+        return command ? to_controls(*command) : trim_point_.controls;
     }
 
     Controls FlightServer::pilot_or_trim_controls() const noexcept
@@ -159,6 +223,10 @@ namespace fsim::server
         {
             state_ = trim_point_.state;
             autopilot_.reset();
+            if (board_)
+            {
+                send_to_board(board_->session.gains_frame());
+            }
             ++resets_;
         }
         if (broadcast_ticker_.due(sim_time()))
@@ -196,8 +264,19 @@ namespace fsim::server
              << format("inputs    {} accepted, {} autopilot commands, {} rejected, {} resets\n", inputs_received_, autopilot_commands_, inputs_rejected_, resets_)
              << format("step      {}\n", percentiles(step_micros_))
              << format("wake late {}\n", percentiles(wake_lateness_micros_))
-             << format("dropped   {:.3f} s of backlog\n", physics_clock_.dropped_time())
-             << flush;
+             << format("dropped   {:.3f} s of backlog\n", physics_clock_.dropped_time());
+        if (board_)
+        {
+            const HilSession &session = board_->session;
+            const HilCounters &counters = session.counters();
+            cout << format("board     {} sensor frames, {} commands, {} gains uploads, {} write failures\n",
+                           counters.sensors_sent, counters.commands_received, counters.gains_uploads, board_write_failures_)
+                 << format("board err {} on the server, {} on the board, {} steps flown on trim\n",
+                           session.receive_errors(), counters.board_receive_errors, board_fallback_steps_)
+                 << format("round trip {}\n", percentiles(session.round_trip_micros()))
+                 << format("board step {}\n", percentiles(session.board_step_micros()));
+        }
+        cout << flush;
     }
 
 }

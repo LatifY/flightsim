@@ -1,10 +1,13 @@
 add_library(fsim_server_support STATIC
+  file_descriptor.cpp
   fixed_step_clock.cpp
+  hil_session.cpp
   pilot_input.cpp
+  serial_port.cpp
   timing_stats.cpp
 )
 target_include_directories(fsim_server_support PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(fsim_server_support PUBLIC fsim::net PRIVATE fsim_warnings)
+target_link_libraries(fsim_server_support PUBLIC fsim::hil fsim::net PRIVATE fsim_warnings)
 
 add_executable(fsim_server
   flight_server.cpp
@@ -16,6 +19,7 @@ target_link_libraries(fsim_server PRIVATE fsim_server_support fsim_warnings)
 
 if(FSIM_BUILD_TESTS)
   add_executable(fsim_server_tests
+    tests/hil_session_test.cpp
     tests/server_support_test.cpp
   )
   target_link_libraries(fsim_server_tests PRIVATE

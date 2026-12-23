@@ -82,6 +82,11 @@ def free_udp_port():
         return probe.getsockname()[1]
 
 
+def wait_until_ready(sock, timeout=10.0):
+    sock.settimeout(timeout)
+    sock.recvfrom(1024)
+
+
 def describe(values):
     north, east, down = values[0:3]
     airspeed = values[13]
@@ -142,7 +147,7 @@ def run_end_to_end(args):
         server = subprocess.Popen(command, stdout=subprocess.DEVNULL)
         try:
             stats = Stats()
-            time.sleep(0.3)
+            wait_until_ready(sock)
             sock.sendto(encode_autopilot(0, 0, MARKER_ALTITUDE, 0.0, 25.0), ("127.0.0.1", input_port))
             started = time.monotonic()
             commanded_throttle = 0.9
